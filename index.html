@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home Console</title>
+<style>:root{--bg:#fff;--fg:#1a1a1a;--card:#f1f2f4;--me:#dbeafe;--ac:#2563eb;--mut:#6b7280}@media(prefers-color-scheme:dark){:root{--bg:#111;--fg:#eee;--card:#222;--me:#1e3a5f;--ac:#60a5fa;--mut:#9ca3af}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
+header{padding:12px 16px;border-bottom:1px solid var(--card);display:flex;justify-content:space-between;align-items:center;gap:8px}header b{font-weight:600}
+#log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:90%;padding:8px 12px;border-radius:12px;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}.me{align-self:flex-end;background:var(--me)}.sys{color:var(--mut);font-size:13px;background:none;align-self:center}
+#chips{display:flex;gap:6px;padding:0 16px 8px;flex-wrap:wrap}#chips button{background:var(--card);color:var(--fg);padding:6px 10px;font-size:14px}
+form{display:flex;gap:8px;padding:8px 16px 16px}input{flex:1;min-width:0;padding:10px;font-size:16px;border:1px solid var(--card);border-radius:8px;background:var(--bg);color:var(--fg)}
+button{padding:10px 16px;font-size:16px;border:0;border-radius:8px;background:var(--ac);color:#fff;cursor:pointer}#setup{margin:auto;width:min(420px,92vw);display:flex;flex-direction:column;gap:10px}#setup small{color:var(--mut)}
+a{color:var(--ac)}</style></head><body>
+<header><b>Home Console</b><span><a href="STATUS.md" id="st">status</a> · <a href="#" id="out">forget token</a></span></header>
+<div id="setup"><b>Connect once</b><small>Paste a GitHub fine-grained token with <i>Issues: read &amp; write</i> on the repo <code>home-status</code> only. It stays in this browser (localStorage). Nobody else can use this page without it.</small><input id="tok" type="password" placeholder="github_pat_..." autocomplete="off"><button id="go">Connect</button><button id="nt" style="background:var(--card);color:var(--fg)">No token: use my GitHub login instead</button><small id="err"></small></div>
+<div id="log" hidden></div><div id="chips" hidden></div>
+<form id="f" hidden><input id="q" placeholder="status · pause · resume · jobs harinath · log peterpan · help" autocomplete="off"><button>Send</button></form>
+<script>
+const REPO='AnantWave/home-status',$=id=>document.getElementById(id);let T='';try{T=localStorage.getItem('tok')||''}catch(e){}
+const api=async(p,o={})=>{const r=await fetch('https://api.github.com/repos/'+REPO+p,{...o,headers:{Authorization:'Bearer '+T,Accept:'application/vnd.github+json','Content-Type':'application/json'}});if(!r.ok)throw new Error('GitHub '+r.status);return r.json()};
+function add(t,c){const d=document.createElement('div');d.className='m '+(c||'');d.textContent=t;$('log').append(d);$('log').scrollTop=1e9;return d}
+function start(){$('setup').hidden=true;$('log').hidden=$('chips').hidden=$('f').hidden=false;add('Connected. Commands run on your home PC (answers take ~10–40 s).','sys');
+['status','jobs harinath','log peterpan','pause','resume','help'].forEach(c=>{const b=document.createElement('button');b.textContent=c;b.onclick=()=>run(c);$('chips').append(b)})}
+$('go').onclick=async()=>{T=$('tok').value.trim();try{await api('');try{localStorage.setItem('tok',T)}catch(e){}start()}catch(e){$('err').textContent='Token not accepted ('+e.message+')'}};
+$('nt').onclick=()=>{T='';start();add('No-token mode: each message opens a prefilled GitHub issue. Press "Submit new issue" there (GitHub login only); your home PC answers in that issue within ~30 s. Past answers: github.com/'+REPO+'/issues?q=is%3Aissue','sys')};
+$('out').onclick=e=>{e.preventDefault();try{localStorage.removeItem('tok')}catch(x){}location.reload()};
+let busy=false;const hist=[];
+async function run(cmd){if(busy)return;if((cmd=='pause'||cmd=='resume')&&!confirm(cmd+' WhatsApp sending?'))return;if(!T){add(cmd,'me');window.open('https://github.com/'+REPO+'/issues/new?title='+encodeURIComponent(cmd.slice(0,250))+'&body='+encodeURIComponent(hist.slice(-6).join('\n')||'sent from console page'),'_blank');hist.push('User: '+cmd);return}busy=true;add(cmd,'me');const w=add('…','sys');
+try{const i=await api('/issues',{method:'POST',body:JSON.stringify({title:cmd.slice(0,250),body:hist.slice(-6).join('\n')||'sent from console page'})});
+for(let n=0;n<70;n++){await new Promise(r=>setTimeout(r,3000));const c=await api('/issues/'+i.number+'/comments');if(c.length){w.remove();const a=c[0].body.replace(/\n\n_[^_]*\(home PC\)_\s*$/,'').replace(/^```\n?|\n?```$/g,'');add(a);hist.push('User: '+cmd,'Assistant: '+a.slice(0,500));busy=false;return}}
+w.textContent='No answer yet — is the home PC on?'}catch(e){w.textContent='Error: '+e.message}busy=false}
+$('f').onsubmit=e=>{e.preventDefault();const t=$('q').value.trim();if(t){$('q').value='';run(t)}};
+if(T){api('').then(start).catch(()=>{})}
+</script></body></html>
